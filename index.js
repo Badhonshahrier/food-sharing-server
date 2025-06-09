@@ -26,6 +26,7 @@ async function run() {
         // Connect the client to the server	(optional starting in v4.7)
         // await client.connect();
         const featureFoodsCollection = client.db('FoodSharing').collection('featuresfoods')
+        const addFoodsCollection=client.db("FoodSharing").collection("addFoods")
 
 
 
@@ -42,6 +43,12 @@ async function run() {
             const result = await featureFoodsCollection.find().toArray();
             res.send(result);
         });
+        // add foods related
+        app.post('/addfoods', async(req, res) => {
+            const newAddFoods = req.body
+            const result = await addFoodsCollection.insertOne(newAddFoods)
+            res.send(result)
+        })
 
 
         // Send a ping to confirm a successful connection
