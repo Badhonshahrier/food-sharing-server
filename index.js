@@ -1,5 +1,5 @@
 const express = require('express');
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ServerApiVersion,ObjectId  } = require('mongodb');
 const cors = require('cors')
 const app = express()
 const port = process.env.PORT || 5000
@@ -26,7 +26,7 @@ async function run() {
         // Connect the client to the server	(optional starting in v4.7)
         // await client.connect();
         const featureFoodsCollection = client.db('FoodSharing').collection('featuresfoods')
-        const addFoodsCollection=client.db("FoodSharing").collection("addFoods")
+        const addFoodsCollection = client.db("FoodSharing").collection("addFoods")
 
 
 
@@ -44,9 +44,21 @@ async function run() {
             res.send(result);
         });
         // add foods related
-        app.post('/addfoods', async(req, res) => {
+        app.post('/addfoods', async (req, res) => {
             const newAddFoods = req.body
             const result = await addFoodsCollection.insertOne(newAddFoods)
+            res.send(result)
+        })
+        // those food whose status are available
+        app.get("/addfoods/available", async (req, res) => {
+            const result = await addFoodsCollection.find({ status: "Available" }).sort({ expiryDate: 1 }).toArray()
+            res.send(result)
+        })
+        // details
+        app.get("/addfoods/available/:id", async (req, res) => {
+            const id = req.params.id
+            const query = { _id: new ObjectId(id) }
+            const result = await addFoodsCollection.findOne(query)
             res.send(result)
         })
 
