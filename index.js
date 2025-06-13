@@ -1,5 +1,5 @@
 const express = require('express');
-const { MongoClient, ServerApiVersion,ObjectId  } = require('mongodb');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 const cors = require('cors')
 const app = express()
 const port = process.env.PORT || 5000
@@ -61,6 +61,31 @@ async function run() {
             const result = await addFoodsCollection.findOne(query)
             res.send(result)
         })
+        // status requested
+        app.patch('/foods/:id', async (req, res) => {
+            const id = req.params.id;
+            const updatedInfo = req.body;
+            const filter = { _id: new ObjectId(id) };
+            const updateDoc = { $set: updatedInfo };
+            const result = await addFoodsCollection.updateOne(filter, updateDoc);
+            res.send(result);
+        });
+        // stauts requested
+        app.get("/addfoods/requested", async (req, res) => {
+            const result = await addFoodsCollection.find({ status: "Requested" }).toArray();
+            res.send(result);
+        });
+
+        // extra jnish
+        app.get('/my-foods', async (req, res) => {
+            const email = req.query.email;
+            const result = await addFoodsCollection.find({ donorEmail: email }).toArray();
+            res.send(result);
+        });
+
+
+
+
 
 
         // Send a ping to confirm a successful connection
