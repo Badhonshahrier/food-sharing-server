@@ -32,17 +32,17 @@ async function run() {
 
         // quantity based features_foods_apis
         app.get('/featuresfoods', async (req, res) => {
-            const result = await featureFoodsCollection.find()
+            const result = await addFoodsCollection.find()
                 .sort({ quantityAvailable: -1 })
                 .limit(6)
                 .toArray();
             res.send(result)
         })
         // all the available foods
-        app.get('/allfoods', async (req, res) => {
-            const result = await featureFoodsCollection.find().toArray();
-            res.send(result);
-        });
+        // app.get('/allfoods', async (req, res) => {
+        //     const result = await addFoodsCollection.find().toArray();
+        //     res.send(result);
+        // });
         // add foods related
         app.post('/addfoods', async (req, res) => {
             const newAddFoods = req.body
@@ -72,16 +72,18 @@ async function run() {
         });
         // stauts requested
         app.get("/addfoods/requested", async (req, res) => {
-            const result = await addFoodsCollection.find({ status: "Requested" }).toArray();
+            const email = req.query.email
+            const result = await addFoodsCollection.find({ status: "Requested", requesterEmail: email }).toArray();
             res.send(result);
         });
 
         // extra jnish
-        app.get('/my-foods', async (req, res) => {
+        app.get('/my_foods', async (req, res) => {
             const email = req.query.email;
             const result = await addFoodsCollection.find({ donorEmail: email }).toArray();
             res.send(result);
         });
+        // requested by email
 
 
 
