@@ -25,19 +25,22 @@ async function run() {
     try {
         // Connect the client to the server	(optional starting in v4.7)
         // await client.connect();
-        const featureFoodsCollection = client.db('FoodSharing').collection('featuresfoods')
+        // const featureFoodsCollection = client.db('FoodSharing').collection('featuresfoods')
         const addFoodsCollection = client.db("FoodSharing").collection("addFoods")
 
 
 
         // quantity based features_foods_apis
         app.get('/featuresfoods', async (req, res) => {
-            const result = await addFoodsCollection.find()
+            const result = await addFoodsCollection
+                .find({ status: "Available" })
                 .sort({ quantityAvailable: -1 })
                 .limit(6)
                 .toArray();
-            res.send(result)
-        })
+
+            res.send(result);
+        });
+
         // all the available foods
         // app.get('/allfoods', async (req, res) => {
         //     const result = await addFoodsCollection.find().toArray();
@@ -83,7 +86,27 @@ async function run() {
             const result = await addFoodsCollection.find({ donorEmail: email }).toArray();
             res.send(result);
         });
-        // requested by email
+        // update
+        app.put("/updatefood/:id", async (req, res) => {
+            const id = req.params.id
+            const updatingData = { _id: new ObjectId(id) }
+            const options = { upsert: true }
+            const updatedFood = req.body
+            const updatedDoc = {
+                $set: updatedFood
+            }
+            const result = await addFoodsCollection.updateOne(updatingData, updatedDoc, options)
+            res.send(result)
+        })
+        // delete
+        app.delete('/managefood/:id', async (req, res) => {
+            const id = req.params.id
+            const query = { _id: new ObjectId(id) }
+            const result = await addFoodsCollection.deleteOne(query)
+            res.send(result)
+
+        })
+
 
 
 
