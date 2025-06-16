@@ -1,6 +1,10 @@
 const express = require('express');
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
+require('dotenv').config()
+const admin = require("firebase-admin");
+const serviceAccount = require("./food-sharing-firebase-admin-key.json");
 const cors = require('cors')
+const jwt = require('jsonwebtoken')
 const app = express()
 const port = process.env.PORT || 5000
 
@@ -10,7 +14,7 @@ app.use(express.json())
 
 // connect mongodb
 
-const uri = "mongodb+srv://badhonshahrier404:4GDuDJNFPLI19A5m@cluster0.ca89cnt.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0";
+const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.ca89cnt.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
 const client = new MongoClient(uri, {
@@ -21,6 +25,34 @@ const client = new MongoClient(uri, {
     }
 });
 
+
+
+admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount)
+});
+
+const verifyFirebaseToken = async (req, res, next) => {
+    console.log('token in the middleware', req.headers)
+    const authHeader = req.headers?.authorization
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).send({ message: 'unauthorized access' })
+    }
+    const token = authHeader.split(" ")[1]
+    try {
+        const decoded = await admin.auth().verifyIdToken(token)
+        console.log("decoded token", decoded)
+        req.decoded = decoded
+        next()
+    }
+    catch (error) {
+        console.error(error)
+        return res.status(401).send({ message: "unauthorized access" })
+    }
+}
+
+
+
+
 async function run() {
     try {
         // Connect the client to the server	(optional starting in v4.7)
@@ -28,7 +60,13 @@ async function run() {
         // const featureFoodsCollection = client.db('FoodSharing').collection('featuresfoods')
         const addFoodsCollection = client.db("FoodSharing").collection("addFoods")
 
-
+        // jwt related
+        app.post('/jwt', async (req, res) => {
+            const { email } = req.body
+            const user = { email }
+            const token = jwt.sign(user, 'secret', { expiresIn: "1h" })
+            res.send({ token })
+        })
 
         // quantity based features_foods_apis
         app.get('/featuresfoods', async (req, res) => {
@@ -47,15 +85,20 @@ async function run() {
         //     res.send(result);
         // });
         // add foods related
-        app.post('/addfoods', async (req, res) => {
+        app.post('/addfoods', verifyFirebaseToken, async (req, res) => {
             const newAddFoods = req.body
+            if (newAddFoods.donorEmail !== req.decoded.email) {
+                return res.status(403).send({ message: "Forbidden access" });
+            }
             const result = await addFoodsCollection.insertOne(newAddFoods)
             res.send(result)
+
         })
         // those food whose status are available
         app.get("/addfoods/available", async (req, res) => {
             const result = await addFoodsCollection.find({ status: "Available" }).sort({ expiryDate: 1 }).toArray()
             res.send(result)
+
         })
         // details
         app.get("/addfoods/available/:id", async (req, res) => {
@@ -74,8 +117,11 @@ async function run() {
             res.send(result);
         });
         // stauts requested
-        app.get("/addfoods/requested", async (req, res) => {
+        app.get("/addfoods/requested", verifyFirebaseToken, async (req, res) => {
             const email = req.query.email
+            if (newAddFoods.requesterEmail !== req.decoded.email) {
+                return res.status(403).send({ message: "Forbidden access" });
+            }
             const result = await addFoodsCollection.find({ status: "Requested", requesterEmail: email }).toArray();
             res.send(result);
         });
