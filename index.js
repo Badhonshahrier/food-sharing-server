@@ -8,9 +8,11 @@ const jwt = require('jsonwebtoken')
 const app = express()
 const port = process.env.PORT || 5000
 
-app.use(cors())
+app.use(cors({
+  origin: ['https://food-sharing-auth-9235a.web.app', 'http://localhost:5173'],
+  credentials: true 
+}));
 app.use(express.json())
-
 
 // connect mongodb
 
@@ -24,12 +26,10 @@ const client = new MongoClient(uri, {
         deprecationErrors: true,
     }
 });
-
-
-
 admin.initializeApp({
     credential: admin.credential.cert(serviceAccount)
 });
+
 
 const verifyFirebaseToken = async (req, res, next) => {
     console.log('token in the middleware', req.headers)
@@ -56,7 +56,7 @@ const verifyFirebaseToken = async (req, res, next) => {
 async function run() {
     try {
         // Connect the client to the server	(optional starting in v4.7)
-        // await client.connect();
+        // wait client.connect();a
         // const featureFoodsCollection = client.db('FoodSharing').collection('featuresfoods')
         const addFoodsCollection = client.db("FoodSharing").collection("addFoods")
 
@@ -102,20 +102,28 @@ async function run() {
             const result = await addFoodsCollection.findOne(query)
             res.send(result)
         })
+
+
         // status requested
         app.patch('/foods/:id', async (req, res) => {
             const id = req.params.id;
-            const { requesterEmail, requestDate, requestedNotes } = req.body;
+            const { requesterEmail, requestDate, requestedNotes, } = req.body;
             const filter = { _id: new ObjectId(id) };
             const updateDoc = {
-                $set:
-                requesterEmail,
-                requestDate,
-                requestedNotes
+                $set: {
+                    requesterEmail,
+                    requestDate,
+                    requestedNotes,
+                    status: "Requested"
+                }
             };
             const result = await addFoodsCollection.updateOne(filter, updateDoc);
             res.send(result);
         });
+
+
+
+
         // stauts requested
         app.get("/addfoods/requested", verifyFirebaseToken, async (req, res) => {
             const email = req.query.email
@@ -126,12 +134,14 @@ async function run() {
             res.send(result);
         });
 
-        // extra jnish
+
         app.get('/my_foods', async (req, res) => {
             const email = req.query.email;
             const result = await addFoodsCollection.find({ donorEmail: email }).toArray();
             res.send(result);
         });
+
+
         // update
         app.put("/updatefood/:id", async (req, res) => {
             const id = req.params.id
@@ -144,6 +154,8 @@ async function run() {
             const result = await addFoodsCollection.updateOne(updatingData, updatedDoc, options)
             res.send(result)
         })
+
+        
         // delete
         app.delete('/managefood/:id', async (req, res) => {
             const id = req.params.id
@@ -154,7 +166,7 @@ async function run() {
         })
 
         // Send a ping to confirm a successful connection
-        await client.db("admin").command({ ping: 1 });
+        // await client.db("admin").command({ ping: 1 });
         console.log("Pinged your deployment. You successfully connected to MongoDB!");
     } finally {
         // Ensures that the client will close when you finish/error
