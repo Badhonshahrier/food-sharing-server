@@ -79,11 +79,6 @@ async function run() {
             res.send(result);
         });
 
-        // all the available foods
-        // app.get('/allfoods', async (req, res) => {
-        //     const result = await addFoodsCollection.find().toArray();
-        //     res.send(result);
-        // });
         // add foods related
         app.post('/addfoods', verifyFirebaseToken, async (req, res) => {
             const newAddFoods = req.body
@@ -110,16 +105,21 @@ async function run() {
         // status requested
         app.patch('/foods/:id', async (req, res) => {
             const id = req.params.id;
-            const updatedInfo = req.body;
+            const { requesterEmail, requestDate, requestedNotes } = req.body;
             const filter = { _id: new ObjectId(id) };
-            const updateDoc = { $set: updatedInfo };
+            const updateDoc = {
+                $set:
+                requesterEmail,
+                requestDate,
+                requestedNotes
+            };
             const result = await addFoodsCollection.updateOne(filter, updateDoc);
             res.send(result);
         });
         // stauts requested
         app.get("/addfoods/requested", verifyFirebaseToken, async (req, res) => {
             const email = req.query.email
-            if (newAddFoods.requesterEmail !== req.decoded.email) {
+            if (email !== req.decoded.email) {
                 return res.status(403).send({ message: "Forbidden access" });
             }
             const result = await addFoodsCollection.find({ status: "Requested", requesterEmail: email }).toArray();
@@ -152,12 +152,6 @@ async function run() {
             res.send(result)
 
         })
-
-
-
-
-
-
 
         // Send a ping to confirm a successful connection
         await client.db("admin").command({ ping: 1 });
