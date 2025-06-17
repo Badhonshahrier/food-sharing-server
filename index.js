@@ -2,15 +2,16 @@ const express = require('express');
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 require('dotenv').config()
 const admin = require("firebase-admin");
-const serviceAccount = require("./food-sharing-firebase-admin-key.json");
+const decoded=Buffer.from(process.env.FB_SERVICE_KEY,"base64").toString("utf8")
+const serviceAccount = JSON.parse(decoded)
 const cors = require('cors')
 const jwt = require('jsonwebtoken')
 const app = express()
 const port = process.env.PORT || 5000
 
 app.use(cors({
-  origin: ['https://food-sharing-auth-9235a.web.app', 'http://localhost:5173'],
-  credentials: true 
+    origin: ['https://food-sharing-auth-9235a.web.app', 'http://localhost:5173'],
+    credentials: true
 }));
 app.use(express.json())
 
@@ -51,8 +52,6 @@ const verifyFirebaseToken = async (req, res, next) => {
 }
 
 
-
-
 async function run() {
     try {
         // Connect the client to the server	(optional starting in v4.7)
@@ -61,12 +60,25 @@ async function run() {
         const addFoodsCollection = client.db("FoodSharing").collection("addFoods")
 
         // jwt related
-        app.post('/jwt', async (req, res) => {
-            const { email } = req.body
-            const user = { email }
-            const token = jwt.sign(user, 'secret', { expiresIn: "1h" })
-            res.send({ token })
-        })
+        // app.post('/jwt', async (req, res) => {
+        //     const { email } = req.body
+        //     const user = { email }
+        //     const token = jwt.sign(user, 'secret', { expiresIn: "1h" })
+        //     res.send({ token })
+        // })
+
+
+
+
+
+
+
+
+
+
+
+
+
 
         // quantity based features_foods_apis
         app.get('/featuresfoods', async (req, res) => {
@@ -81,6 +93,7 @@ async function run() {
 
         // add foods related
         app.post('/addfoods', verifyFirebaseToken, async (req, res) => {
+            console.log("req header",req.headers)
             const newAddFoods = req.body
             if (newAddFoods.donorEmail !== req.decoded.email) {
                 return res.status(403).send({ message: "Forbidden access" });
@@ -91,12 +104,14 @@ async function run() {
         })
         // those food whose status are available
         app.get("/addfoods/available", async (req, res) => {
+            console.log("req header",req.headers)
             const result = await addFoodsCollection.find({ status: "Available" }).sort({ expiryDate: 1 }).toArray()
             res.send(result)
 
         })
         // details
         app.get("/addfoods/available/:id", async (req, res) => {
+            console.log("req header",req.headers)
             const id = req.params.id
             const query = { _id: new ObjectId(id) }
             const result = await addFoodsCollection.findOne(query)
@@ -107,6 +122,7 @@ async function run() {
         // status requested
         app.patch('/foods/:id', async (req, res) => {
             const id = req.params.id;
+            
             const { requesterEmail, requestDate, requestedNotes, } = req.body;
             const filter = { _id: new ObjectId(id) };
             const updateDoc = {
@@ -126,6 +142,7 @@ async function run() {
 
         // stauts requested
         app.get("/addfoods/requested", verifyFirebaseToken, async (req, res) => {
+            console.log("req header",req.headers)
             const email = req.query.email
             if (email !== req.decoded.email) {
                 return res.status(403).send({ message: "Forbidden access" });
@@ -135,35 +152,96 @@ async function run() {
         });
 
 
-        app.get('/my_foods', async (req, res) => {
+        app.get('/my_foods', verifyFirebaseToken, async (req, res) => {
+                console.log("req header",req.headers)   
             const email = req.query.email;
+            if (email !== req.decoded.email) {
+                return res.status(403).send({ message: "Forbidden access" });
+            }
             const result = await addFoodsCollection.find({ donorEmail: email }).toArray();
             res.send(result);
         });
 
 
         // update
-        app.put("/updatefood/:id", async (req, res) => {
-            const id = req.params.id
-            const updatingData = { _id: new ObjectId(id) }
-            const options = { upsert: true }
-            const updatedFood = req.body
+        // app.put("/updatefood/:id", verifyFirebaseToken, async (req, res) => {
+        //     const email = req.query.email;
+        //     if (email !== req.decoded.email) {
+        //         return res.status(403).send({ message: "Forbidden access" });
+        //     }
+        //     const id = req.params.id
+        //     const updatingData = { _id: new ObjectId(id) }
+        //     const options = { upsert: true }
+        //     const updatedFood = req.body
+        //     const updatedDoc = {
+        //         $set: updatedFood
+        //     }
+        //     const result = await addFoodsCollection.updateOne(updatingData, updatedDoc, options)
+        //     res.send(result)
+        // })
+
+        // ****************
+        app.put("/updatefood/:id", verifyFirebaseToken, async (req, res) => {
+            const id = req.params.id;
+            const query = { _id: new ObjectId(id) };
+            const food = await addFoodsCollection.findOne(query);
+
+            if (!food) {
+                return res.status(404).send({ message: "Food not found" });
+            }
+
+            if (food.donorEmail !== req.decoded.email) {
+                return res.status(403).send({ message: "Forbidden access" });
+            }
+
+            const options = { upsert: true };
+            const updatedFood = req.body;
             const updatedDoc = {
                 $set: updatedFood
             }
-            const result = await addFoodsCollection.updateOne(updatingData, updatedDoc, options)
-            res.send(result)
-        })
+            const result = await addFoodsCollection.updateOne(query, updatedDoc, options);
+            res.send(result);
+        });
 
-        
+
+
+
+
         // delete
-        app.delete('/managefood/:id', async (req, res) => {
-            const id = req.params.id
-            const query = { _id: new ObjectId(id) }
-            const result = await addFoodsCollection.deleteOne(query)
-            res.send(result)
+        // app.delete('/managefood/:id', verifyFirebaseToken, async (req, res) => {
+        //     if (email !== req.decoded.email) {
+        //         return res.status(403).send({ message: "Forbidden access" });
+        //     }
+        //     const id = req.params.id
+        //     const query = { _id: new ObjectId(id) }
+        //     const result = await addFoodsCollection.deleteOne(query)
+        //     res.send(result)
 
-        })
+        // })
+
+
+
+        // **********
+
+        app.delete('/managefood/:id', verifyFirebaseToken, async (req, res) => {
+            const id = req.params.id;
+            const query = { _id: new ObjectId(id) };
+            const food = await addFoodsCollection.findOne(query);
+
+            if (!food) {
+                return res.status(404).send({ message: "Food not found" });
+            }
+
+            if (food.donorEmail !== req.decoded.email) {
+                return res.status(403).send({ message: "Forbidden access" });
+            }
+
+            const result = await addFoodsCollection.deleteOne(query);
+            res.send(result);
+        });
+
+
+
 
         // Send a ping to confirm a successful connection
         // await client.db("admin").command({ ping: 1 });
